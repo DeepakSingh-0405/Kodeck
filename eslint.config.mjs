@@ -10,6 +10,9 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "generated/**",
+    ".github/modernize/.runtime/**",
+    "starter-templates/**",
     "build/**",
     "next-env.d.ts",
   ]),
