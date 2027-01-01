@@ -5,8 +5,6 @@ import { syncFiles, transformToWebContainerFormat } from "./transformer"
 import { templateScripts } from "@/lib/template-path"
 import { probe, runtimePlan } from "./runtime"
 
-let bootQueue = Promise.resolve()
-
 export function useWebContainer(tree: TemplateFolder, template: keyof typeof templateScripts) {
   const [initial] = useState(tree)
   const [instance, setInstance] = useState<WebContainer>()
@@ -45,7 +43,10 @@ export function useWebContainer(tree: TemplateFolder, template: keyof typeof tem
       clearTimeout(timer)
       setStage(label)
       log("\n" + label + "\n")
-      timer = setTimeout(() => report(Error(label + " timed out after " + seconds + " seconds")), seconds * 1000)
+      timer = setTimeout(() => {
+        const hint = runtime ? "" : " Save your edits and reload the page if retry stalls."
+        report(Error(label + " timed out after " + seconds + " seconds." + hint))
+      }, seconds * 1000)
     }
     async function run(cmd: string, args: string[]) {
       if (stopped) return
@@ -82,14 +83,15 @@ export function useWebContainer(tree: TemplateFolder, template: keyof typeof tem
       if (!stopped) report(Error("Development server exited with code " + exit))
     }
 
-    bootQueue = bootQueue.then(async () => {
+    async function boot() {
       if (stopped) return
       phase("Initializing WebContainer", 60)
       if (!window.crossOriginIsolated) throw Error("Preview requires cross-origin isolation on HTTPS or localhost.")
       runtime = await WebContainer.boot()
       if (stopped) runtime.teardown()
       else void start(runtime).catch(report)
-    }).catch(report)
+    }
+    void boot().catch(report)
     return () => {
       closed = true
       stop()
