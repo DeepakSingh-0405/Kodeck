@@ -1,3 +1,5 @@
+import '@angular/compiler';
+import './global_styles.css';
 import { Component, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 

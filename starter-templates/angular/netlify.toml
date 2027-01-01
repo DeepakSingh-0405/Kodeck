@@ -1,6 +1,6 @@
 [build]
-command = "npx ng build"
-publish = "dist/demo/browser"
+command = "npm run build"
+publish = "dist"
 
 [[redirects]]
   from = "/*"
