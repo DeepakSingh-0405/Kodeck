@@ -37,7 +37,7 @@ type TemplateSelectionModalProps = {
 };
 
 interface TemplateOption {
-  id: string;
+  id: NonNullable<data["template"]>;
   name: string;
   description: string;
   icon: string;
@@ -50,7 +50,7 @@ interface TemplateOption {
 
 const templates: TemplateOption[] = [
   {
-    id: "react",
+    id: "REACT",
     name: "React",
     description:
       "A JavaScript library for building user interfaces with component-based architecture",
@@ -62,7 +62,7 @@ const templates: TemplateOption[] = [
     category: "frontend",
   },
   {
-    id: "nextjs",
+    id: "NEXTJS",
     name: "Next.js",
     description:
       "The React framework for production with server-side rendering and static site generation",
@@ -74,7 +74,7 @@ const templates: TemplateOption[] = [
     category: "fullstack",
   },
   {
-    id: "express",
+    id: "EXPRESS",
     name: "Express",
     description:
       "Fast, unopinionated, minimalist web framework for Node.js to build APIs and web applications",
@@ -86,7 +86,7 @@ const templates: TemplateOption[] = [
     category: "backend",
   },
   {
-    id: "vue",
+    id: "VUE",
     name: "Vue.js",
     description:
       "Progressive JavaScript framework for building user interfaces with an approachable learning curve",
@@ -98,7 +98,7 @@ const templates: TemplateOption[] = [
     category: "frontend",
   },
   {
-    id: "hono",
+    id: "HONO",
     name: "Hono",
     description:
       "Fast, lightweight, built on Web Standards. Support for any JavaScript runtime.",
@@ -114,7 +114,7 @@ const templates: TemplateOption[] = [
     category: "backend",
   },
   {
-    id: "angular",
+    id: "ANGULAR",
     name: "Angular",
     description:
       "Angular is a web framework that empowers developers to build fast, reliable applications.",
@@ -169,25 +169,14 @@ const filteredTemplates = templates.filter((template) => {
   const [pending, setPending] = useState(false)
   const handleCreateProject = async () => {
     if (selectedTemplate) {
-      const templateMap: Record<
-        string,
-        "REACT" | "NEXTJS" | "EXPRESS" | "VUE" | "HONO" | "ANGULAR"
-      > = {
-        react: "REACT",
-        nextjs: "NEXTJS",
-        express: "EXPRESS",
-        vue: "VUE",
-        hono: "HONO",
-        angular: "ANGULAR",
-      };
-
-      const template = templates.find((t) => t.id === selectedTemplate);
+      const template = templates.find(t => t.id === selectedTemplate)
+      if (!template) return
       
       setPending(true)
       const created = await onSubmit({
-        title: projectName || `New ${template?.name} Project`,
-        template: templateMap[selectedTemplate] || "REACT",
-        description: template?.description,
+        title: projectName.trim() || `New ${template.name} Project`,
+        template: template.id,
+        description: template.description,
       })
       setPending(false)
       if (created === false) return

@@ -11,11 +11,18 @@ function fields({ title, description }: data) {
 }
 
 export async function getAllPlaygroundForCurrentUser() {
-  return db.playground.findMany({
+  const projects = await db.playground.findMany({
     where: { userId: await requireUserId() },
-    include: { user: { select: { name: true, image: true } } },
-    orderBy: { updatedAt: "desc" },
+    include: {
+      user: { select: { name: true, image: true } },
+      templateFiles: { select: { updatedAt: true } },
+    },
   })
+  return projects.map(({ templateFiles, ...project }) => {
+    const saved = templateFiles[0]?.updatedAt
+    if (saved && saved > project.updatedAt) project.updatedAt = saved
+    return project
+  }).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
 }
 
 export async function createPlayground(input: data) {

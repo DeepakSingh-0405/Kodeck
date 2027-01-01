@@ -43,10 +43,9 @@ import { toast } from "sonner"
 
 interface ProjectTableProps {
   projects: Project[]
-  onUpdateProject?: (id: string, data: { title: string; description: string }) => Promise<void>
-  onDeleteProject?: (id: string) => Promise<void>
-  onDuplicateProject?: (id: string) => Promise<void>
-  onMarkasFavorite?: (id: string) => Promise<void>
+  onUpdateProject: (id: string, data: { title: string; description: string }) => Promise<void>
+  onDeleteProject: (id: string) => Promise<void>
+  onDuplicateProject: (id: string) => Promise<void>
 }
 
 interface EditProjectData {
@@ -59,7 +58,6 @@ export default function ProjectTable({
   onUpdateProject,
   onDeleteProject,
   onDuplicateProject,
-  // onMarkasFavorite,
 }: ProjectTableProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -68,7 +66,6 @@ export default function ProjectTable({
   const [isLoading, setIsLoading] = useState(false)
   
   const handleEditClick = (project: Project) => {
-//    Write your logic here
     setEditDialogOpen(true)
     setSelectedProject(project)
     setEditData({
@@ -77,15 +74,13 @@ export default function ProjectTable({
     })
   }
 
-  const handleDeleteClick = async (project: Project) => {
-    //    Write your logic here
+  const handleDeleteClick = (project: Project) => {
     setSelectedProject(project)
     setDeleteDialogOpen(true)
   }
 
   const handleUpdateProject = async () => {
-   //    Write your logic here
-   if(!onUpdateProject || !selectedProject) return null;
+   if (!selectedProject) return
     setIsLoading(true)
     try {
       await onUpdateProject(selectedProject.id, editData)
@@ -98,8 +93,7 @@ export default function ProjectTable({
   }
 
   const handleDeleteProject = async () => {
-   //    Write your logic here
-    if(!onDeleteProject || !selectedProject) return null;
+    if (!selectedProject) return
     setIsLoading(true)
     try {
       await onDeleteProject(selectedProject.id)
@@ -112,12 +106,9 @@ export default function ProjectTable({
   }
 
   const handleDuplicateProject = async (project: Project) => {
-    //    Write your logic here
-    if(!onDuplicateProject) return null;
     setIsLoading(true)
     try {
       await onDuplicateProject(project.id)
-      setDeleteDialogOpen(false)
       toast.success("Project duplicated successfully")
     } catch (error) {
       console.log(error)
@@ -126,7 +117,6 @@ export default function ProjectTable({
   }
 
   const copyProjectUrl = async (projectId: string) => {
-    //    Write your logic here
     const url = `${window.location.origin}/playground/${projectId}`
     try { await navigator.clipboard.writeText(url) } catch { return toast.error("Clipboard unavailable") }
     toast.success("Project URL copied to clipboard")
@@ -185,9 +175,6 @@ export default function ProjectTable({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem asChild>
-                        {/* <MarkedToggleButton markedForRevision={project.Starmark[0]?.isMarked} id={project.id} /> */}
-                      </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <Link href={`/playground/${project.id}`} className="flex items-center">
                           <Eye className="h-4 w-4 mr-2" />
