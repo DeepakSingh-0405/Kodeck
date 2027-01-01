@@ -1,3 +1,4 @@
+import { runtimePlan } from "./modules/webcontainer/hooks/runtime"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { templatePaths, templateScripts } from "./lib/template-path"
@@ -61,6 +62,7 @@ for (const key of Object.keys(templatePaths) as (keyof typeof templatePaths)[]) 
   test(key + " scans, mounts as a tree and has the configured startup script", async () => {
     const tree = await scanTemplateDirectory("starter-templates/" + templatePaths[key])
     indexTree(tree)
+    assert.ok(runtimePlan(tree).useCi, key + " needs a matching lockfile")
     const pkg = transformToWebContainerFormat(tree)["package.json"]
     assert.ok("file" in pkg && "contents" in pkg.file)
     assert.ok(JSON.parse(String(pkg.file.contents)).scripts[templateScripts[key]])
@@ -80,6 +82,24 @@ test("credentials validate bcrypt and withhold the hash and OAuth-only accounts"
   const credentials = { email: user.email, password: "local-test" }
   assert.deepEqual(await authorizeCredentials(credentials), user)
   assert.equal(await authorizeCredentials({ ...credentials, password: "wrong" }), null)
+  assert.equal(await authorizeCredentials({ ...credentials, email: "  " }), null)
+  assert.equal(await authorizeCredentials({ ...credentials, password: "?".repeat(37) }), null)
   hashedPassword = null
   assert.equal(await authorizeCredentials(credentials), null)
+})
+
+test("legacy projects and changed dependencies use npm install until the lockfile matches", () => {
+  const manifest = { filename: "package", fileExtension: "json", content: '{"dependencies":{"a":"1"}}' }
+  const lock = { ...manifest, filename: "package-lock", content: '{"packages":{"":{"dependencies":{"a":"2"}}}}' }
+  const tree = { folderName: "root", items: [manifest] }
+  assert.equal(runtimePlan(tree).useCi, false)
+  tree.items.push(lock)
+  assert.equal(runtimePlan(tree).useCi, false)
+  manifest.content = '{"dependencies":{"a":"2"}}'
+  const plan = runtimePlan(tree)
+  assert.equal(plan.useCi, true)
+  tree.items.push(file)
+  assert.equal(runtimePlan(tree).key, plan.key)
+  lock.content = "invalid"
+  assert.equal(runtimePlan(tree).useCi, false)
 })

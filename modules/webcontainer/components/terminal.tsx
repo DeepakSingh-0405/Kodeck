@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import type { WebContainer, WebContainerProcess } from "@webcontainer/api"
 import { Terminal } from "xterm";
 import { FitAddon } from "xterm-addon-fit";
@@ -62,25 +62,21 @@ import { cn } from "@/lib/utils";
   };
 
 interface TerminalProps {
-  webcontainerUrl?: string;
+  logs: string;
+  failed: boolean;
   className?: string;
   theme?: "dark" | "light";
   webContainerInstance: WebContainer;
 }
 
-// Define the methods that will be exposed through the ref
-export interface TerminalRef {
-  writeToTerminal: (data: string) => void;
-  clearTerminal: () => void;
-  focusTerminal: () => void;
-}
+function TerminalComponent({ className, theme = "dark", webContainerInstance, logs, failed }: TerminalProps) {
+  const [view, setView] = useState<"shell" | "logs">()
+  const showLogs = view === "logs" || (failed && !view)
+  const output = useRef<HTMLPreElement>(null)
+  useEffect(() => {
+    if (output.current) output.current.scrollTop = output.current.scrollHeight
+  }, [logs, showLogs])
 
-const 
-TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({ 
-  className,
-  theme = "dark",
-  webContainerInstance
-}, ref) => {
   const terminalRef = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fitAddon = useRef<FitAddon | null>(null);
@@ -89,23 +85,6 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   
-  // Expose methods through ref
-  useImperativeHandle(ref, () => ({
-    writeToTerminal: (data: string) => {
-      if (term.current) {
-        term.current.write(data);
-      }
-    },
-    clearTerminal: () => {
-      clearTerminal();
-    },
-    focusTerminal: () => {
-      if (term.current) {
-        term.current.focus();
-      }
-    },
-  }));
-
   const initializeTerminal = useCallback(() => {
     if (!terminalRef.current || term.current) return;
 
@@ -137,7 +116,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
     searchAddon.current = searchAddonInstance;
     term.current = terminal;
 
-    fitAddonInstance.fit()
+    if (terminalRef.current.clientWidth && terminalRef.current.clientHeight) fitAddonInstance.fit()
     terminal.writeln("WebContainer Terminal")
     return terminal
   }, [theme])
@@ -175,7 +154,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
         }
       }
 
-      const blob = new Blob([content], { type: "text/plain" });
+      const blob = new Blob([showLogs ? logs : content], { type: "text/plain" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -183,7 +162,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
       a.click();
       URL.revokeObjectURL(url);
     }
-  }, []);
+  }, [logs, showLogs]);
 
   const searchInTerminal = useCallback((term: string) => {
     if (searchAddon.current && term) {
@@ -196,7 +175,14 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
     if (!terminal || !terminalRef.current) return
     let closed = false
     let shell: WebContainerProcess | undefined
-    const observer = new ResizeObserver(() => fitAddon.current?.fit())
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const el = terminalRef.current
+        if (!closed && el?.clientWidth && el.clientHeight) fitAddon.current?.fit()
+      })
+    })
     observer.observe(terminalRef.current)
     async function connect(screen: Terminal) {
       const process = await webContainerInstance.spawn("jsh", {
@@ -205,8 +191,8 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
       if (closed) return process.kill()
       shell = process
       const input = process.input.getWriter()
-      screen.onData(data => { void input.write(data).catch(() => setIsConnected(false)) })
-      screen.onResize(size => process.resize(size))
+      screen.onData(data => { if (!closed) void input.write(data).catch(() => { if (!closed) setIsConnected(false) }) })
+      screen.onResize(size => { if (!closed) process.resize(size) })
       setIsConnected(true)
       await process.output.pipeTo(new WritableStream({ write(data) { if (!closed) screen.write(data) } }))
     }
@@ -216,6 +202,9 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
     return () => {
       closed = true
       observer.disconnect()
+      cancelAnimationFrame(frame)
+      fitAddon.current = null
+      searchAddon.current = null
       shell?.kill()
       terminal.dispose()
       term.current = null
@@ -232,7 +221,8 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
             <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
             <div className="w-3 h-3 rounded-full bg-green-500"></div>
           </div>
-          <span className="text-sm font-medium">WebContainer Terminal</span>
+          <button className="text-sm font-medium" aria-pressed={!showLogs} onClick={() => { setView("shell"); term.current?.focus() }}>Terminal</button>
+          <button className="text-sm aria-pressed:underline" aria-pressed={showLogs} onClick={() => setView("logs")}>Logs</button>
           {isConnected && (
             <div className="flex items-center gap-1">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
@@ -242,7 +232,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
         </div>
 
         <div className="flex items-center gap-1">
-          {showSearch && (
+          {!showLogs && showSearch && (
             <div className="flex items-center gap-2">
               <Input
                 placeholder="Search..."
@@ -259,6 +249,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
           <Button
             variant="ghost"
             size="sm"
+            disabled={showLogs}
             onClick={() => setShowSearch(!showSearch)}
             className="h-6 w-6 p-0"
           >
@@ -268,7 +259,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
           <Button
             variant="ghost"
             size="sm"
-            onClick={copyTerminalContent}
+            onClick={showLogs ? () => navigator.clipboard.writeText(logs) : copyTerminalContent}
             className="h-6 w-6 p-0"
           >
             <Copy className="h-3 w-3" />
@@ -286,7 +277,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
           <Button
             variant="ghost"
             size="sm"
-            onClick={clearTerminal}
+            disabled={showLogs} onClick={clearTerminal}
             className="h-6 w-6 p-0"
           >
             <Trash2 className="h-3 w-3" />
@@ -298,15 +289,16 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
       <div className="flex-1 relative">
         <div 
           ref={terminalRef} 
-          className="absolute inset-0 p-2"
+          className={cn("absolute inset-0 p-2", showLogs && "invisible")}
           style={{ 
             background: terminalThemes[theme].background,
           }}
         />
+        {showLogs && <pre ref={output} className="absolute inset-0 overflow-auto whitespace-pre-wrap break-all p-2 text-xs select-text">{logs}</pre>}
       </div>
     </div>
   );
-});
+}
 
 TerminalComponent.displayName = "TerminalComponent";
 
