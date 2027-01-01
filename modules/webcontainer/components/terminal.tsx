@@ -188,13 +188,16 @@ function TerminalComponent({ className, theme = "dark", webContainerInstance, lo
       const process = await webContainerInstance.spawn("jsh", {
         terminal: { cols: screen.cols, rows: screen.rows },
       })
-      if (closed) return process.kill()
+      if (closed) { process.kill(); return process.exit }
       shell = process
       const input = process.input.getWriter()
       screen.onData(data => { if (!closed) void input.write(data).catch(() => { if (!closed) setIsConnected(false) }) })
       screen.onResize(size => { if (!closed) process.resize(size) })
       setIsConnected(true)
-      await process.output.pipeTo(new WritableStream({ write(data) { if (!closed) screen.write(data) } }))
+      await Promise.all([
+        process.exit,
+        process.output.pipeTo(new WritableStream({ write(data) { if (!closed) screen.write(data) } })),
+      ])
     }
     connect(terminal).catch(() => {
       if (!closed) terminal.writeln("Shell unavailable. Reopen the preview to retry.")

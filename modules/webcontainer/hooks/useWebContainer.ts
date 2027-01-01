@@ -50,7 +50,7 @@ export function useWebContainer(tree: TemplateFolder, template: keyof typeof tem
     async function run(cmd: string, args: string[]) {
       if (stopped) return
       const job = await runtime!.spawn(cmd, args, { env: { npm_config_progress: "false", NO_COLOR: "1", TERM: "dumb" } })
-      if (stopped) return job.kill()
+      if (stopped) { job.kill(); return job.exit }
       jobs.add(job)
       const [exit] = await Promise.all([job.exit, job.output.pipeTo(new WritableStream({ write: log }))])
       jobs.delete(job)
