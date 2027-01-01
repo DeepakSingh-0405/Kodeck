@@ -1,6 +1,7 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayground } from "@/modules/playground/hooks/usePlayground";
+import { usePanelRef } from "react-resizable-panels"
 import { useParams } from "next/navigation";
 import {
   Tooltip,
@@ -38,8 +39,19 @@ export default function Page() {
 }
 
 function Workspace({ id }: { id: string }) {
+  const preview = usePanelRef()
+  const lastWidth = useRef(50)
+  const [previewStarted, setPreviewStarted] = useState(false)
   const [isPreviewVisible, setIsPreviewVisible] = useState(false)
-  const { playgroundData, templateData, error, commit, activeFileID, openFiles, openFile,
+  function togglePreview() {
+    if (isPreviewVisible && preview.current) {
+      lastWidth.current = preview.current.getSize().asPercentage || 50
+      preview.current.collapse()
+    } else if (preview.current) preview.current.resize(lastWidth.current + "%")
+    else setPreviewStarted(true)
+    setIsPreviewVisible(!isPreviewVisible)
+  }
+  const { playgroundData, templateData, error, commit, saving, activeFileID, openFiles, openFile,
     setActiveFileID, closeAllFiles, closeFile, updateFileContent } = usePlayground(id)
   const activeFile = openFiles.find(file => file.id === activeFileID)
   const dirty = useMemo(() => openFiles.filter(file => file.hasUnsavedChanges), [openFiles])
@@ -101,7 +113,7 @@ function Workspace({ id }: { id: string }) {
           onRenameFolder={(remove, folderName, parent) =>
             commit({ parent, remove, rename: { ...remove, folderName } })}
         />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-14" />
@@ -113,7 +125,7 @@ function Workspace({ id }: { id: string }) {
                 </h1>
                 <p className="text-xs text-muted-foreground">
                   {openFiles.length} File(s) Open
-                  {hasUnsavedChanges && " • Unsaved changes"}
+                  {saving ? " - Saving..." : hasUnsavedChanges && " • Unsaved changes"}
                 </p>
               </div>
 
@@ -124,7 +136,7 @@ function Workspace({ id }: { id: string }) {
                       size="sm"
                       variant="outline"
                       onClick={() => {handleSave()}}
-                      disabled={!activeFile || !activeFile.hasUnsavedChanges}
+                      disabled={saving || !activeFile || !activeFile.hasUnsavedChanges}
                     >
                       <Save className="h-4 w-4" />
                     </Button>
@@ -138,7 +150,7 @@ function Workspace({ id }: { id: string }) {
                       size="sm"
                       variant="outline"
                       onClick={handleSaveAll}
-                      disabled={!hasUnsavedChanges}
+                      disabled={saving || !hasUnsavedChanges}
                     >
                       <Save className="h-4 w-4" /> All
                     </Button>
@@ -160,7 +172,7 @@ function Workspace({ id }: { id: string }) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
-                      onClick={() => setIsPreviewVisible(!isPreviewVisible)}
+                      onClick={togglePreview}
                     >
                       {isPreviewVisible ? "Hide" : "Show"} Preview
                     </DropdownMenuItem>
@@ -231,7 +243,7 @@ function Workspace({ id }: { id: string }) {
                     orientation="horizontal"
                     className="h-full"
                   >
-                    <ResizablePanel defaultSize={isPreviewVisible ? "50%" : "100%"}>
+                    <ResizablePanel defaultSize="50%" minSize="20%">
                       <PlaygroundEditor key={activeFileID}
                         activeFile={activeFile}
                         content={activeFile?.content || ""}
@@ -243,10 +255,12 @@ function Workspace({ id }: { id: string }) {
                       />
                     </ResizablePanel>
 
-                    {isPreviewVisible && (
+                    {previewStarted && (
                       <>
-                        <ResizableHandle />
-                        <ResizablePanel defaultSize="50%">
+                        <ResizableHandle disabled={!isPreviewVisible} />
+                        <ResizablePanel panelRef={preview} collapsible minSize="15%"
+                          defaultSize="50%"
+                          onResize={({ asPercentage }) => setIsPreviewVisible(asPercentage > 0)}>
                           <WebContainerPreview templateData={templateData} template={playgroundData.template} />
                         </ResizablePanel>
                       </>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { getPlaygroundByID, saveAndUpdatePlayground } from "../actions"
+import { getPlaygroundByID, saveAndUpdatePlayground, type Revision } from "../actions"
 import { applyChange, indexTree, type Change } from "../lib"
 import { createWorkspace } from "./useFileExplorer"
 
@@ -11,7 +11,8 @@ export function usePlayground(id: string) {
   const workspace = useWorkspace()
   const [playgroundData, setProject] = useState<Pick<Project, "title" | "template">>()
   const [error, setError] = useState("")
-  const version = useRef<Date | null>(null)
+  const version = useRef<Revision | null>(null)
+  const [saving, setSaving] = useState(false)
   const busy = useRef(false)
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function usePlayground(id: string) {
       if (controller.signal.aborted) return
       const data = tree as unknown as import("../lib/path-to-json").TemplateFolder
       indexTree(data)
-      version.current = project.updatedAt
+      version.current = { project: project.updatedAt, files: project.templateFiles[0]?.updatedAt ?? null }
       setProject({ title: project.title, template: project.template })
       useWorkspace.setState({ templateData: data })
     }
@@ -43,10 +44,10 @@ export function usePlayground(id: string) {
     const { templateData } = useWorkspace.getState()
     if (!templateData || !version.current) return
     busy.current = true
+    setSaving(true)
     try {
       const { tree, updated, remap } = applyChange(templateData, change)
-      const result = await saveAndUpdatePlayground(id, tree, version.current)
-      version.current = result.updatedAt
+      version.current = await saveAndUpdatePlayground(id, tree, version.current)
       useWorkspace.setState(state => {
         const openFiles = state.openFiles.flatMap(tab => {
           const id = remap(tab.id)
@@ -62,8 +63,9 @@ export function usePlayground(id: string) {
       toast.error("Save failed. Check filenames, connection and project version. Copy unsaved edits before reloading.")
     } finally {
       busy.current = false
+      setSaving(false)
     }
   }, [id, useWorkspace])
 
-  return { ...workspace, playgroundData, error, commit }
+  return { ...workspace, playgroundData, error, commit, saving }
 }
