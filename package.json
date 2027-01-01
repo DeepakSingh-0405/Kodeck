@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:turbo": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:routes": "node --test routing.test.mjs",
     "test": "tsx --test recovery.test.ts",
     "db:generate": "prisma generate"
   },
