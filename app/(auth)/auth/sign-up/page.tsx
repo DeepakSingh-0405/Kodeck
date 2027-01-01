@@ -40,7 +40,7 @@ function page() {
             } else {
               const res = await loginWithCreds(formData)
               if (!res.success) {
-                alert("Invalid Credentials")
+                alert(res.message)
               } else {
                 redirect("/dashboard")
               }

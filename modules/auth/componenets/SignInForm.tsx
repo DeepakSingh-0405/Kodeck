@@ -14,7 +14,7 @@ const SignInForm = () => {
       action={async (formData) => {
         const res = await loginWithCreds(formData)
         if (!res.success) {
-          alert("Sign in failed. Check your credentials.")
+          alert(res.message)
         } else {
           redirect("/dashboard")
         }

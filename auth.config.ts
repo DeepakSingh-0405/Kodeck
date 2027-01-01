@@ -10,7 +10,7 @@ export const githubEnabled = Boolean(process.env.AUTH_GITHUB_ID && process.env.A
 
 export async function authorizeCredentials(credentials: Partial<Record<"email" | "password", unknown>>) {
   const { email, password } = credentials
-  if (typeof email !== "string" || typeof password !== "string" || !password || Buffer.byteLength(password) > 72) return null
+  if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password || Buffer.byteLength(password) > 72) return null
   const user = await db.user.findUnique({
       where: { email: email.trim() },
       select: { id: true, name: true, email: true, image: true, hashedPassword: true },
